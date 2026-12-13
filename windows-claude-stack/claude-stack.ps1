@@ -17,12 +17,32 @@ function WaitUp($url, $secs, $name) {
   for ($i = 0; $i -lt $secs; $i++) { if (Up $url) { return } ; Start-Sleep 1 }
   throw "$name nao respondeu em $secs s ($url). Veja logs em $CfgDir"
 }
+# Chave que cifra o banco do OmniRoute: guarda copia e restaura se sumir.
+$OrEnv = Join-Path $env:USERPROFILE '.omniroute\.env'
+$OrBak = Join-Path $CfgDir 'omniroute-storage.env'
+$KeyRx = '^\s*STORAGE_ENCRYPTION_KEY\s*=\s*\S'
+function KeyLine($f) { if (Test-Path $f) { Get-Content $f | Where-Object { $_ -match $KeyRx } | Select-Object -First 1 } }
+function Sync-StorageKey {
+  $u8 = New-Object Text.UTF8Encoding $false
+  $cur = KeyLine $OrEnv; $bak = KeyLine $OrBak
+  if ($cur -and $cur -ne $bak) {
+    New-Item -ItemType Directory -Force $CfgDir | Out-Null
+    [IO.File]::WriteAllLines($OrBak, @($cur.Trim()), $u8)
+    icacls $OrBak /inheritance:r /grant:r "$($env:USERNAME):(R,W)" | Out-Null
+  } elseif (-not $cur -and $bak) {
+    $rest = @(); if (Test-Path $OrEnv) { $rest = @(Get-Content $OrEnv | Where-Object { $_ -notmatch '^\s*STORAGE_ENCRYPTION_KEY\s*=' }) }
+    [IO.File]::WriteAllLines($OrEnv, @($rest + $bak.Trim()), $u8)
+    Write-Host 'Chave do OmniRoute restaurada do backup.' -ForegroundColor Yellow
+  }
+}
 function Start-OmniRoute {
-  if (Up "$OR/api/health/ping") { return }
+  if (Up "$OR/api/health/ping") { Sync-StorageKey; return }
+  Sync-StorageKey
   Write-Host 'Iniciando OmniRoute...' -ForegroundColor DarkGray
   $env:OMNIROUTE_SERVER_HOST = '127.0.0.1'; $env:HOST = '127.0.0.1'
   omniroute serve --daemon --no-tray --no-open | Out-Null
   WaitUp "$OR/api/health/ping" 90 'OmniRoute'
+  Sync-StorageKey
 }
 function Start-Headroom {
   if (Up "$HR/livez") { return }
