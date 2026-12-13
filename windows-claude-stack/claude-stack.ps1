@@ -86,6 +86,11 @@ Start-Headroom
 $env:ANTHROPIC_BASE_URL   = $HR
 $env:ANTHROPIC_AUTH_TOKEN = (Get-Content $KeyFile -Raw).Trim()
 $env:MCP_TIMEOUT          = '90000'
+# OmniRoute exige prefixo de provedor quando o modelo existe em mais de um (cc = assinatura Claude Code).
+foreach ($t in 'OPUS','SONNET','HAIKU') {
+  $n = "ANTHROPIC_DEFAULT_${t}_MODEL"
+  if (-not [Environment]::GetEnvironmentVariable($n)) { Set-Item "env:$n" ("cc/claude-{0}-5-5" -f $t.ToLower()) }
+}
 Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
 & claude @args
 exit $LASTEXITCODE
