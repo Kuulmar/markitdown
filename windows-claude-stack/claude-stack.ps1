@@ -18,10 +18,11 @@ function WaitUp($url, $secs, $name) {
   throw "$name nao respondeu em $secs s ($url). Veja logs em $CfgDir"
 }
 # Chave que cifra o banco do OmniRoute: guarda copia e restaura se sumir.
-# Mesma regra do OmniRoute: usa a pasta que tem o banco (.omniroute ou %APPDATA%\omniroute).
+# Pasta de dados do OmniRoute: %APPDATA%\omniroute se tiver banco, senao ~/.omniroute.
 $OrDir = Join-Path $env:USERPROFILE '.omniroute'
 $OrApp = Join-Path $env:APPDATA 'omniroute'
-if (-not (Test-Path "$OrDir\storage.sqlite") -and (Test-Path "$OrApp\storage.sqlite")) { $OrDir = $OrApp }
+if ($env:DATA_DIR) { $OrDir = $env:DATA_DIR } elseif (Test-Path "$OrApp\storage.sqlite") { $OrDir = $OrApp }
+$env:DATA_DIR = $OrDir   # fixa a pasta: evita o OmniRoute alternar entre dois bancos
 $OrEnv = Join-Path $OrDir '.env'
 $OrBak = Join-Path $CfgDir 'omniroute-storage.env'
 $KeyRx = '^\s*STORAGE_ENCRYPTION_KEY\s*=\s*\S'
